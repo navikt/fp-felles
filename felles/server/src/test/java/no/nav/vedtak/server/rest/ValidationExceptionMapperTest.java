@@ -1,6 +1,9 @@
 package no.nav.vedtak.server.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import java.util.List;
 
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
@@ -13,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import no.nav.vedtak.feil.FeilDto;
 import no.nav.vedtak.feil.Feilkode;
+import no.nav.vedtak.feil.FeltFeilDto;
 
 class ValidationExceptionMapperTest {
 
@@ -21,6 +25,14 @@ class ValidationExceptionMapperTest {
     private record CompTestRec(@Valid TestRec testrec) {}
 
     private record TestRec(@Min(10) int tall, @Pattern(regexp = "\\d{5}") String tekst) { }
+
+    private record ListeRec(List<@Valid TestRec> elementer) {}
+
+    static class Ressurs {
+        public void lagre(@Valid ListeRec body) {
+            // Bare for metodevalidering
+        }
+    }
 
     @Test
     void fjerner_weld_proxy_suffix() {
@@ -46,6 +58,7 @@ class ValidationExceptionMapperTest {
             assertThat(feilene.feilkode()).isEqualTo(Feilkode.VALIDERING.name());
             assertThat(feilene.feilmelding()).contains("TestRec.tall");
             assertThat(feilene.feilmelding()).contains("greater than or equal to 10");
+            assertThat(feilene.feltFeil()).extracting(FeltFeilDto::navn).containsExactly("tall");
         }
     }
 
@@ -57,6 +70,7 @@ class ValidationExceptionMapperTest {
             var feilene = (FeilDto) respons.getEntity();
             assertThat(feilene.feilkode()).isEqualTo(Feilkode.VALIDERING.name());
             assertThat(feilene.feilmelding()).contains("SuperTestRec.comptestrec.testrec.tekst");
+            assertThat(feilene.feltFeil()).extracting(FeltFeilDto::navn).containsExactly("comptestrec.testrec.tekst");
             assertThat(feilene.feilmelding()).contains("d{5}");
         }
     }
@@ -72,6 +86,19 @@ class ValidationExceptionMapperTest {
             assertThat(feilene.feilmelding()).contains("TestRec.tekst");
             assertThat(feilene.feilmelding()).contains("d{5}");
             assertThat(feilene.feilmelding()).contains("greater than or equal to 10");
+        }
+    }
+
+    @Test
+    void feltfeil_har_sti_relativt_til_forespørselen() throws NoSuchMethodException {
+        var body = new ListeRec(List.of(new TestRec(50, "55555"), new TestRec(5, "55555")));
+        var metode = Ressurs.class.getMethod("lagre", ListeRec.class);
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var violations = factory.getValidator().forExecutables().validateParameters(new Ressurs(), metode, new Object[]{body});
+            try (var respons = new ValidationExceptionMapper().toResponse(new ConstraintViolationException(violations))) {
+                var feilene = (FeilDto) respons.getEntity();
+                assertThat(feilene.feltFeil()).extracting(FeltFeilDto::navn, FeltFeilDto::kode).containsExactly(tuple("elementer[1].tall", null));
+            }
         }
     }
 
