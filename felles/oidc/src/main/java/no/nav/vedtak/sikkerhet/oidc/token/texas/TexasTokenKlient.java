@@ -33,13 +33,16 @@ public class TexasTokenKlient {
     private final URI tokenEndpoint;
     private final URI introspectEndpoint;
     private final URI exchangeEndpoint;
+    private final HttpClient httpClient;
 
     private static volatile TexasTokenKlient INSTANCE; // NOSONAR
 
     private TexasTokenKlient() {
-        this.tokenEndpoint = ENV.getRequiredProperty(TexasProperty.NAIS_TOKEN_ENDPOINT.name(), URI.class);
-        this.introspectEndpoint = ENV.getRequiredProperty(TexasProperty.NAIS_TOKEN_INTROSPECTION_ENDPOINT.name(), URI.class);
-        this.exchangeEndpoint = ENV.getRequiredProperty(TexasProperty.NAIS_TOKEN_EXCHANGE_ENDPOINT.name(), URI.class);
+        this(
+            ENV.getRequiredProperty(TexasProperty.NAIS_TOKEN_ENDPOINT.name(), URI.class),
+            ENV.getRequiredProperty(TexasProperty.NAIS_TOKEN_INTROSPECTION_ENDPOINT.name(), URI.class),
+            ENV.getRequiredProperty(TexasProperty.NAIS_TOKEN_EXCHANGE_ENDPOINT.name(), URI.class)
+        );
     }
 
     // Kun for testing
@@ -47,6 +50,11 @@ public class TexasTokenKlient {
         this.tokenEndpoint = tokenEndpoint;
         this.introspectEndpoint = introspectEndpoint;
         this.exchangeEndpoint = exchangeEndpoint;
+        this.httpClient = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .connectTimeout(Duration.ofSeconds(2))
+            .proxy(HttpClient.Builder.NO_PROXY)
+            .build();
     }
 
     public static synchronized TexasTokenKlient instance() {
@@ -141,9 +149,9 @@ public class TexasTokenKlient {
             .build();
     }
 
-    private static <T> T kallTexas(HttpRequest request, Class<T> responseType) {
-        try (var client = hentEllerByggHttpClient()) { // På sikt vurder å bruke en generell klient eller å cache. De er blitt autocloseable
-            var response = client.send(request, HttpResponse.BodyHandlers.ofString(UTF_8));
+    private <T> T kallTexas(HttpRequest request, Class<T> responseType) {
+        try {
+            var response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(UTF_8));
             if (response == null || response.body() == null || !responskode2xx(response)) {
                 throw new TekniskException("F-157385", "Kunne ikke hente token");
             }
@@ -161,13 +169,5 @@ public class TexasTokenKlient {
     private static boolean responskode2xx(HttpResponse<String> response) {
         var status = response.statusCode();
         return status >= 200 && status < 300;
-    }
-
-    private static HttpClient hentEllerByggHttpClient() {
-        return HttpClient.newBuilder()
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .connectTimeout(Duration.ofSeconds(2))
-            .proxy(HttpClient.Builder.NO_PROXY)
-            .build();
     }
 }
