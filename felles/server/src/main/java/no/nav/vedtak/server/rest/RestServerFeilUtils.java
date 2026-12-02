@@ -1,6 +1,7 @@
 package no.nav.vedtak.server.rest;
 
 import java.net.HttpURLConnection;
+import java.util.List;
 
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
@@ -11,8 +12,10 @@ import org.slf4j.LoggerFactory;
 
 import no.nav.vedtak.exception.VLException;
 import no.nav.vedtak.exception.VLLogLevel;
+import no.nav.vedtak.exception.ValideringException;
 import no.nav.vedtak.feil.FeilDto;
 import no.nav.vedtak.feil.Feilkode;
+import no.nav.vedtak.feil.FeltFeilDto;
 import no.nav.vedtak.log.mdc.MDCOperations;
 import no.nav.vedtak.log.util.LoggerUtils;
 import no.nav.vedtak.sikkerhet.kontekst.KontekstHolder;
@@ -78,12 +81,28 @@ public class RestServerFeilUtils {
     }
 
     public static Response responseFra(Throwable feil, String feilmelding) {
+        if (feil instanceof ValideringException valideringsfeil) {
+            var status = getStatusCode(feil);
+            ensureCallId();
+            return Response.status(status)
+                .entity(new FeilDto(status, getFeilkode(feil), feilmelding, MDCOperations.getCallId(), valideringsfeil.getFeltFeil()))
+                .type(MediaType.APPLICATION_JSON)
+                .build();
+        }
         return responseFra(getStatusCode(feil), getFeilkode(feil), feilmelding);
     }
 
     public static Response responseFra(Response.Status status, Feilkode feilkode, String feilmelding) {
         return Response.status(status)
             .entity(feilDto(status.getStatusCode(), feilkode.name(), feilmelding))
+            .type(MediaType.APPLICATION_JSON)
+            .build();
+    }
+
+    public static Response responseFra(Response.Status status, Feilkode feilkode, String feilmelding, List<FeltFeilDto> feltFeil) {
+        ensureCallId();
+        return Response.status(status)
+            .entity(new FeilDto(status.getStatusCode(), feilkode.name(), feilmelding, MDCOperations.getCallId(), feltFeil))
             .type(MediaType.APPLICATION_JSON)
             .build();
     }
