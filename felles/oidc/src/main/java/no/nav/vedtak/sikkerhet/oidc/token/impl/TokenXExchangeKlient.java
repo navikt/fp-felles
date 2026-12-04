@@ -3,6 +3,7 @@ package no.nav.vedtak.sikkerhet.oidc.token.impl;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
@@ -30,6 +31,7 @@ public final class TokenXExchangeKlient {
     private final LRUCache<String, OpenIDToken> obocache;
 
     private final URI tokenEndpoint;
+    private final HttpClient httpClient;
 
     private final TokenXAssertionGenerator assertionGenerator;
 
@@ -38,6 +40,7 @@ public final class TokenXExchangeKlient {
         var provider = ConfigProvider.getOpenIDConfiguration(OpenIDProvider.TOKENX);
         this.assertionGenerator = new TokenXAssertionGenerator(provider.orElse(null));
         this.tokenEndpoint = provider.map(OpenIDConfiguration::tokenEndpoint).orElse(null);
+        this.httpClient = GeneriskTokenKlient.lagHttpClient();
         this.obocache = new LRUCache<>(2500, TimeUnit.MILLISECONDS.convert(60, TimeUnit.MINUTES));
     }
 
@@ -78,7 +81,7 @@ public final class TokenXExchangeKlient {
             .uri(tokenEndpoint)
             .POST(ofFormData(token, assertion, audience))
             .build();
-        return GeneriskTokenKlient.hentTokenRetryable(request, null, RETRIES);
+        return GeneriskTokenKlient.hentTokenRetryable(httpClient, request, RETRIES);
     }
 
     private static HttpRequest.BodyPublisher ofFormData(OpenIDToken token, String assertion, String audience) {
