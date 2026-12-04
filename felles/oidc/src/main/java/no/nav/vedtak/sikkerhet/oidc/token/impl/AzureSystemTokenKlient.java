@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -29,7 +30,7 @@ public class AzureSystemTokenKlient {
     private final URI tokenEndpoint;
     private final String clientId;
     private final String clientSecret;
-    private final URI azureProxy;
+    private final HttpClient httpClient;
 
     private final Map<String, OpenIDToken> accessToken = new LinkedHashMap<>();
 
@@ -45,7 +46,7 @@ public class AzureSystemTokenKlient {
     private AzureSystemTokenKlient() {
         var provider = ConfigProvider.getOpenIDConfiguration(OpenIDProvider.AZUREAD).orElseThrow();
         this.tokenEndpoint = provider.tokenEndpoint();
-        this.azureProxy = provider.proxy();
+        this.httpClient = GeneriskTokenKlient.lagHttpClient(provider.proxy());
         this.clientId = provider.clientId();
         this.clientSecret = provider.clientSecret();
     }
@@ -56,7 +57,7 @@ public class AzureSystemTokenKlient {
         if (heldToken != null && heldToken.isNotExpired()) {
             return heldToken.copy();
         }
-        var response = hentAccessToken(clientId, clientSecret, tokenEndpoint, azureProxy, scope);
+        var response = hentAccessToken(httpClient, clientId, clientSecret, tokenEndpoint, scope);
         LOG.info("AzureAD hentet token for scope {} fikk token av type {} utløper {}", scope, response.token_type(), response.expires_in());
         var newToken = new OpenIDToken(OpenIDProvider.AZUREAD, response.token_type(), new TokenString(response.access_token()), scope,
             response.expires_in());
@@ -65,7 +66,7 @@ public class AzureSystemTokenKlient {
     }
 
 
-    private static OidcTokenResponse hentAccessToken(String clientId, String clientSecret, URI tokenEndpoint, URI proxy, String scope) {
+    private static OidcTokenResponse hentAccessToken(HttpClient httpClient, String clientId, String clientSecret, URI tokenEndpoint, String scope) {
         var request = HttpRequest.newBuilder()
             .header("Cache-Control", "no-cache")
             .header(Headers.CONTENT_TYPE, Headers.APPLICATION_FORM_ENCODED)
@@ -73,7 +74,7 @@ public class AzureSystemTokenKlient {
             .uri(tokenEndpoint)
             .POST(ofFormData(clientId, clientSecret, scope))
             .build();
-        return GeneriskTokenKlient.hentTokenRetryable(request, proxy, RETRIES);
+        return GeneriskTokenKlient.hentTokenRetryable(httpClient, request, RETRIES);
     }
 
     private static HttpRequest.BodyPublisher ofFormData(String clientId, String clientSecret, String scope) {
