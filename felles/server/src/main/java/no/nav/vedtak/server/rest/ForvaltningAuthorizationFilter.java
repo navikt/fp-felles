@@ -1,6 +1,7 @@
 package no.nav.vedtak.server.rest;
 
 import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
@@ -14,6 +15,7 @@ import no.nav.vedtak.sikkerhet.kontekst.RequestKontekst;
 /*
  * Skal alltid med i Forvaltningsgrensesnitt som tilbys via swagger
  */
+@ApplicationScoped
 @Priority(Priorities.AUTHORIZATION)
 public class ForvaltningAuthorizationFilter implements ContainerRequestFilter {
 

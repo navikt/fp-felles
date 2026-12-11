@@ -1,5 +1,6 @@
 package no.nav.vedtak.server.rest;
 
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Request;
@@ -10,6 +11,7 @@ import jakarta.ws.rs.ext.ExceptionMapper;
 import org.slf4j.MDC;
 
 
+@ApplicationScoped
 public class GeneralRestExceptionMapper implements ExceptionMapper<Throwable> {
 
     @Context
