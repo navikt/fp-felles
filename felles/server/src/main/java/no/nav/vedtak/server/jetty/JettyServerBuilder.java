@@ -27,6 +27,7 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.handler.ErrorHandler;
 import org.eclipse.jetty.server.handler.GracefulHandler;
+import org.glassfish.jersey.server.ServerProperties;
 import org.glassfish.jersey.servlet.ServletContainer;
 
 /**
@@ -222,6 +223,8 @@ public final class JettyServerBuilder {
         servlet.setName(appClass.getName());
         servlet.setInitOrder(initOrder);
         servlet.setInitParameter(APPLICATION, appClass.getName());
+        servlet.setInitParameter(ServerProperties.PROCESSING_RESPONSE_ERRORS_ENABLED, Boolean.TRUE.toString());
+        servlet.setInitParameter(ServerProperties.WADL_FEATURE_DISABLE, Boolean.TRUE.toString());
         context.addServlet(servlet, path + "/*");
     }
 

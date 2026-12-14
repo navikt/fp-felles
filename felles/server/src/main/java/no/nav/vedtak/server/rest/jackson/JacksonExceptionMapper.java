@@ -1,5 +1,6 @@
 package no.nav.vedtak.server.rest.jackson;
 
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 
@@ -8,6 +9,7 @@ import no.nav.vedtak.log.util.LoggerUtils;
 import no.nav.vedtak.server.rest.RestServerFeilUtils;
 import tools.jackson.core.JacksonException;
 
+@ApplicationScoped
 public class JacksonExceptionMapper implements ExceptionMapper<JacksonException> {
 
     @Override
