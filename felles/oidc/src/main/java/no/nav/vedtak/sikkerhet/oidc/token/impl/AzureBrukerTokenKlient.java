@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -31,13 +32,13 @@ public class AzureBrukerTokenKlient {
     private final URI tokenEndpoint;
     private final String clientId;
     private final String clientSecret;
-    private final URI azureProxy;
+    private final HttpClient httpClient;
 
 
     private AzureBrukerTokenKlient() {
         var provider = ConfigProvider.getOpenIDConfiguration(OpenIDProvider.AZUREAD).orElseThrow();
         this.tokenEndpoint = provider.tokenEndpoint();
-        this.azureProxy = provider.proxy();
+        this.httpClient = GeneriskTokenKlient.lagHttpClient(provider.proxy());
         this.clientId = provider.clientId();
         this.clientSecret = provider.clientSecret();
         // Justert size. Ser ut som OBO-tokens i dev har varihet på 4100-4600 s.
@@ -62,7 +63,7 @@ public class AzureBrukerTokenKlient {
             + "&grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer" + "&requested_token_use=on_behalf_of" + "&client_secret=" + clientSecret;
         var request = lagRequest(data);
         LOG.trace("AzureBruker henter token for scope {}", scopes);
-        var response = GeneriskTokenKlient.hentTokenRetryable(request, azureProxy, RETRIES);
+        var response = GeneriskTokenKlient.hentTokenRetryable(httpClient, request, RETRIES);
         LOG.trace("AzureBruker fikk token for scope {} utløper {}", scopes, response.expires_in());
         if (response.access_token() == null) {
             LOG.warn("AzureBruker tom respons {}", response);

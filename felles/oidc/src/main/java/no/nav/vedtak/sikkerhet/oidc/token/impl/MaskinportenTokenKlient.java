@@ -5,6 +5,7 @@ import static no.nav.vedtak.sikkerhet.oidc.token.impl.Headers.APPLICATION_FORM_E
 import static no.nav.vedtak.sikkerhet.oidc.token.impl.Headers.CONTENT_TYPE;
 
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.util.Arrays;
@@ -35,7 +36,7 @@ public final class MaskinportenTokenKlient {
 
     private final URI tokenEndpoint;
     private final List<String> scopes;
-    private final URI proxyUrl;
+    private final HttpClient httpClient;
     private final MaskinportenAssertionGenerator assertionGenerator;
 
 
@@ -48,7 +49,7 @@ public final class MaskinportenTokenKlient {
         this.scopes = Arrays.stream(getMaskinportenProperty(MaskinportenProperty.MASKINPORTEN_SCOPES)
             .split("\\s+")).toList();
         this.obocache = new LRUCache<>(200, TimeUnit.MILLISECONDS.convert(60, TimeUnit.MINUTES));
-        this.proxyUrl = ProxyProperty.getProxyIfFSS();
+        this.httpClient = GeneriskTokenKlient.lagHttpClient(ProxyProperty.getProxyIfFSS());
     }
 
     public static synchronized MaskinportenTokenKlient instance() {
@@ -86,7 +87,7 @@ public final class MaskinportenTokenKlient {
             .uri(tokenEndpoint)
             .POST(ofFormData(assertion))
             .build();
-        return GeneriskTokenKlient.hentTokenRetryable(request, proxyUrl, RETRIES);
+        return GeneriskTokenKlient.hentTokenRetryable(httpClient, request, RETRIES);
     }
 
     private static HttpRequest.BodyPublisher ofFormData(String assertion) {

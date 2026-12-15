@@ -27,21 +27,21 @@ public class GeneriskTokenKlient {
 
     private static final ObjectReader READER = DefaultJsonMapper.getJsonMapper().readerFor(OidcTokenResponse.class);
 
-    public static OidcTokenResponse hentTokenRetryable(HttpRequest request, URI proxy, int retries) {
+    public static OidcTokenResponse hentTokenRetryable(HttpClient client, HttpRequest request, int retries) {
         int i = retries;
         while (i-- > 0) {
             try {
-                return hentToken(request, proxy);
+                return hentToken(client, request);
             } catch (TekniskException e) {
                 LOG.info("Feilet {}. gang ved henting av token. Prøver på nytt", retries - i, e);
             }
         }
-        return hentToken(request, proxy);
+        return hentToken(client, request);
     }
 
 
-    private static OidcTokenResponse hentToken(HttpRequest request, URI proxy) {
-        try (var client = hentEllerByggHttpClient(proxy)) { // På sikt vurder å bruke en generell klient eller å cache. De er blitt autocloseable
+    private static OidcTokenResponse hentToken(HttpClient client, HttpRequest request) {
+        try {
             var response = client.send(request, HttpResponse.BodyHandlers.ofString(UTF_8));
             if (response == null || response.body() == null || !responskode2xx(response)) {
                 throw new TekniskException("F-157385", "Kunne ikke hente token");
@@ -62,7 +62,17 @@ public class GeneriskTokenKlient {
         return status >= 200 && status < 300;
     }
 
-    private static HttpClient hentEllerByggHttpClient(URI proxy) {
+    /**
+     * Lager en HttpClient uten proxy for tokenkall. Klienten skal gjenbrukes av kalleren, ikke lages per kall.
+     */
+    public static HttpClient lagHttpClient() {
+        return lagHttpClient(null);
+    }
+
+    /**
+     * Lager en HttpClient for tokenkall. Klienten skal gjenbrukes av kalleren, ikke lages per kall.
+     */
+    public static HttpClient lagHttpClient(URI proxy) {
         return HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NEVER)
             .connectTimeout(Duration.ofSeconds(2))
