@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Priority;
-import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.interceptor.AroundInvoke;
@@ -47,7 +46,9 @@ import jakarta.ws.rs.core.MediaType;
 import org.eclipse.jetty.server.ServerConnector;
 import org.junit.jupiter.api.Test;
 
+import no.nav.vedtak.server.rest.AuthenticationFilter;
 import no.nav.vedtak.server.rest.FpRestJacksonFeature;
+import no.nav.vedtak.sikkerhet.jaxrs.UtenAutentisering;
 
 class JettyCdiTest {
 
@@ -57,11 +58,14 @@ class JettyCdiTest {
         GreetingInterceptor.INVOCATIONS.set(0);
         ResourceInfoFilter.LAST_METHOD.set(null);
         var server = JettyServerBuilder.builder().port(0).contextPath("/test")
-            .registerRestApp("/api", RestApp.class).build();
+            .registerRestApp("/api", RestApp.class)
+            .registerRestApp("/forvaltning", SecondRestApp.class)
+            .build();
         try (var client = HttpClient.newHttpClient()) {
             server.start();
             var port = ((ServerConnector) server.getConnectors()[0]).getLocalPort();
             var base = "http://localhost:" + port + "/test/api";
+            var secondBase = "http://localhost:" + port + "/test/forvaltning";
 
             // 1. CDI @Inject + interceptor + @Inject HttpServletRequest + @Context ResourceInfo in filter
             var response = client.send(HttpRequest.newBuilder(URI.create(base + "/greeting")).build(),
@@ -97,6 +101,23 @@ class JettyCdiTest {
                 .build(), HttpResponse.BodyHandlers.ofString());
             assertThat(upload.statusCode()).isEqualTo(200);
             assertThat(upload.body()).isEqualTo("test.pdf:pdf-bytes");
+
+            // 5. Second RS Application sharing AuthenticationFilter and GeneralRestExceptionMapper (@Context per app)
+            var secondOk = client.send(HttpRequest.newBuilder(URI.create(secondBase + "/status")).build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertThat(secondOk.statusCode()).isEqualTo(200);
+            assertThat(secondOk.body()).isEqualTo("ok");
+            assertThat(ResourceInfoFilter.LAST_METHOD.get()).isEqualTo("status");
+
+            var secondUnauth = client.send(HttpRequest.newBuilder(URI.create(secondBase + "/status/protected")).build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertThat(secondUnauth.statusCode()).isEqualTo(401);
+            assertThat(secondUnauth.body()).contains("Mangler token");
+
+            var secondNotFound = client.send(HttpRequest.newBuilder(URI.create(secondBase + "/does-not-exist")).build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertThat(secondNotFound.statusCode()).isEqualTo(404);
+            assertThat(secondNotFound.body()).contains("GENERELL");
         } finally {
             server.stop();
         }
@@ -106,12 +127,18 @@ class JettyCdiTest {
     public static class RestApp extends Application {
         @Override
         public Set<Class<?>> getClasses() {
-            return Set.of(GreetingResource.class, ResourceInfoFilter.class, FpRestJacksonFeature.class);
+            return Set.of(GreetingResource.class, AuthenticationFilter.class, ResourceInfoFilter.class, FpRestJacksonFeature.class);
         }
     }
 
-    @ApplicationScoped
-    @Priority(Priorities.AUTHENTICATION)
+    public static class SecondRestApp extends Application {
+        @Override
+        public Set<Class<?>> getClasses() {
+            return Set.of(SecondResource.class, AuthenticationFilter.class, ResourceInfoFilter.class, FpRestJacksonFeature.class);
+        }
+    }
+
+    @Priority(Priorities.AUTHENTICATION + 1)
     public static class ResourceInfoFilter implements ContainerRequestFilter {
         static final AtomicReference<String> LAST_METHOD = new AtomicReference<>();
 
@@ -124,8 +151,25 @@ class JettyCdiTest {
         }
     }
 
+    @Path("/status")
+    @RequestScoped
+    public static class SecondResource {
+        @GET
+        @UtenAutentisering
+        public String status() {
+            return "ok";
+        }
+
+        @GET
+        @Path("/protected")
+        public String protectedStatus() {
+            return "secret";
+        }
+    }
+
     @Path("/greeting")
     @RequestScoped
+    @UtenAutentisering
     public static class GreetingResource {
         @Inject
         Greeting greeting;

@@ -1,7 +1,6 @@
 package no.nav.vedtak.server.rest;
 
 import jakarta.annotation.Priority;
-import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
@@ -13,9 +12,8 @@ import jakarta.ws.rs.core.Context;
 import no.nav.vedtak.sikkerhet.jaxrs.AuthenticationFilterDelegate;
 
 /*
- * Skal alltid tas med i Jakarta RS Applications som betjener user requests
+ * Skal alltid tas med i Jakarta RS Applications som betjener user requests.
  */
-@ApplicationScoped
 @Priority(Priorities.AUTHENTICATION)
 public class AuthenticationFilter implements ContainerRequestFilter, ContainerResponseFilter {
 
