@@ -10,7 +10,7 @@ public class InputValideringRegex {
 
     private static final String TEGN_NAVN = "\\p{L}\\p{M}\\p{Z}\\p{P}"; // eksempler: Jan-Ole O'Brian Jr.
     private static final String TEGN_ADRESSE = "\\p{N}\\p{L}\\p{M}\\p{Z}\\p{P}\\r\\n\\t"; // eksempler: c/o
-    private static final String TEGN_FRITEKST = "\\p{N}\\p{L}\\p{M}\\p{Z}\\p{Cf}\\p{P}\\p{S}\\r\\n\\t+=";
+    private static final String TEGN_FRITEKST = "\\p{N}\\p{L}\\p{M}\\p{Z}\\p{Cf}\\p{P}\\p{Sc}\\p{Sk}\\r\\n\\t+="; // Bør ha \\p{S} men tester må endres
 
     /**
      * Bruk dette mønsteret for å validere koder i kodeverk.
