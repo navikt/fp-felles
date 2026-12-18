@@ -29,7 +29,7 @@ public class FalskIdentitet {
     private static final String STATUS_OPPHØRT = "opphoert";
     private static final List<String> UKJENT_LAND = List.of(LAND_UKJENT);
 
-    public record Informasjon(String navn, LocalDate fødselsdato, List<String> statsborgerskap,
+    public record Informasjon(String rettIdent, String navn, LocalDate fødselsdato, List<String> statsborgerskap,
                               String fornavn, String mellomnavn, String etternavn,
                               KjoennType kjønn, String personstatus) {
     }
@@ -59,7 +59,7 @@ public class FalskIdentitet {
             var falskIdentitet = falskIdentitetPerson.getFalskIdentitet();
             // Falsk Identitet skal mangle personidentifikator, ha opphørt personstatus og kanskje informasjon i falskIdentitet
             if (Objects.equals(falskIdentitet.getRettIdentitetErUkjent(), Boolean.TRUE)) {
-                return Optional.of(new Informasjon( "Falsk Identitet", null, UKJENT_LAND,
+                return Optional.of(new Informasjon( null, "Falsk Identitet", null, UKJENT_LAND,
                     "Ukjent", null, "Navn", KjoennType.UKJENT, STATUS_OPPHØRT));
             } else if (falskIdentitet.getRettIdentitetVedIdentifikasjonsnummer() != null) {
                 var rettIdent = LoggerUtils.partialMask(falskIdentitet.getRettIdentitetVedIdentifikasjonsnummer());
@@ -84,7 +84,7 @@ public class FalskIdentitet {
             .filter(l -> !LAND_UKJENT.equals(l) && !LAND_UKJENT2.equals(l))
             .toList();
         var brukStatsborgerskap = statsborgerskap.isEmpty() ? UKJENT_LAND : statsborgerskap;
-        return Optional.of(new Informasjon(navn, fødselsdato, brukStatsborgerskap,
+        return Optional.of(new Informasjon(null, navn, fødselsdato, brukStatsborgerskap,
             fnavn, mnavn, enavn, kjønn, STATUS_OPPHØRT));
     }
 
@@ -103,7 +103,7 @@ public class FalskIdentitet {
         var navn = PersonMappers.mapNavn(rettIdentPerson).orElse("Ukjent Navn");
         var fødselsdato = PersonMappers.mapFødselsdato(rettIdentPerson).orElse(LocalDate.now());
         var kjønn = PersonMappers.mapKjønn(rettIdentPerson);
-        return Optional.of(new Informasjon(navn, fødselsdato, List.of(), "", "", "", kjønn, "bosatt"));
+        return Optional.of(new Informasjon(rettPersonIdent, navn, fødselsdato, List.of(), "", "", "", kjønn, "bosatt"));
     }
 
     private static Optional<String> hentAktørIdForRettPersonIdent(String rettPersonIdent, Persondata klient) {
