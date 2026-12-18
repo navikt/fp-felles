@@ -21,8 +21,10 @@ import ch.qos.logback.classic.Level;
 import no.nav.vedtak.exception.FunksjonellException;
 import no.nav.vedtak.exception.ManglerTilgangException;
 import no.nav.vedtak.exception.TekniskException;
+import no.nav.vedtak.exception.ValideringException;
 import no.nav.vedtak.feil.FeilDto;
 import no.nav.vedtak.feil.Feilkode;
+import no.nav.vedtak.feil.FeltFeilDto;
 import no.nav.vedtak.log.util.MemoryAppender;
 
 @Execution(ExecutionMode.SAME_THREAD)
@@ -67,6 +69,21 @@ class GeneralRestExceptionMapperTest {
             assertThat(feilDto.feilmelding()).contains("en funksjonell feilmelding");
             assertThat(feilDto.feilmelding()).contains("et løsningsforslag");
             assertThat(logSniffer.search("en funksjonell feilmelding", Level.WARN)).hasSize(1);
+            assertThat(feilDto.feltFeil()).isNull();
+        }
+    }
+
+    @Test
+    void skalMappeValideringsfeilMedFeltFeil() {
+        var feltFeil = new FeltFeilDto("fristDato", "Frist må være satt", "5037");
+        try (var response = exceptionMapper.toResponse(new ValideringException("Validering feilet", List.of(feltFeil)))) {
+
+            assertThat(response.getStatus()).isEqualTo(400);
+            var feilDto = (FeilDto) response.getEntity();
+
+            assertThat(feilDto.feilkode()).isEqualTo(Feilkode.VALIDERING.name());
+            assertThat(feilDto.feltFeil()).containsExactly(feltFeil);
+            assertThat(logSniffer.search("Validering feilet", Level.WARN)).isEmpty();
         }
     }
 
